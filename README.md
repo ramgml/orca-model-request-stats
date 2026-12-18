@@ -1,22 +1,39 @@
 # Orca Model Request Stats
 
-Локальный Orca-плагин (trusted-worker + components panel): показывает в сайдбаре количество запросов по моделям — аналог OpenCode-плагина `model-request-stats`, но для агентов Orca.
+Локальный Orca-плагин (trusted-worker + components panel): показывает в сайдбаре количество запросов по моделям — аналог OpenCode-плагина `model-request-stats`, но для агентов Orca. Работает только с pi (сессии pi в Orca).
 
 ## Что показывает
 
 - Окна `5h` (скользящие 5 часов), `week` (с понедельника 00:00 UTC), `month` (с 1-го числа UTC).
-- По каждой паре `provider / model`: число запросов (assistant-сообщений pi), ошибок, токенов и суммарной стоимости из usage.
-- Ошибка здесь = сообщение завершилось с `stopReason=error` или `errorMessage`, а **не** HTTP-статус: у Orca-плагинов нет хука HTTP-ответов провайдера.
+- По каждой паре `provider / model`: число запросов, ошибок, токенов и суммарной стоимости из usage.
+- Источник в подписи панели: `pi-extension` (точные события), `pi-sessions` (только история), `combined`, `none`.
 
-## Источник данных
+## Источники данных
 
-Воркер читает сессии pi в `~/.pi/agent/sessions/<cwd>/*.jsonl` (только assistant-сообщения: provider, model, usage, stopReason). Промпты, ответы и tool-вызовы не хранятся и не логируются.
+Два источника, точный имеет приоритет для своего временного диапазона:
+
+1. **Pi-extension** (`pi-extension/`, ставится отдельно): пишет точные попытки провайдера в `~/.pi/agent/model-request-stats/events.jsonl` — реальный HTTP-статус из `after_provider_response`, usage из `message_end`. Retries считаются отдельно, как в OpenCode-плагине.
+2. **Сессии pi** (`~/.pi/agent/sessions/<cwd>/*.jsonl`): история до установки extension. Сообщения внутри диапазона extension не дублируются. Здесь «ошибка» = сообщение завершилось в error, а не HTTP-статус.
+
+Промпты, ответы и tool-вызовы нигде не хранятся.
 
 Ограничения v1:
 
-- Работает только для pi-сессий на этой машине. OpenCode/Codex/Claude не учитываются.
-- Сканируются файлы не старше 45 дней, не более 400 файлов и 32 МиБ на файл.
-- Точный HTTP-статус, retries и allowance требуют отдельного pi-extension (этап 2).
+- Только pi на этой машине. OpenCode/Codex/Claude не учитываются.
+- Сессии: файлы не старше 45 дней, не более 400 файлов и 32 МиБ на файл.
+- Allowance (расход Go-лимита) не показывается: в pi из события ответа тело недоступно.
+
+## Установка
+
+```sh
+# 1) Orca panel (из этого репозитория, нужен approve по fingerprint)
+orca plugin install ramgml/orca-model-request-stats
+
+# 2) Pi extension (точный учёт HTTP-статусов)
+pi install git:github.com/ramgml/orca-model-request-stats@v0.1.0
+```
+
+Pi-extension можно также подключить вручную: `pi -e ./pi-extension/model-request-stats.ts`.
 
 ## Разработка
 
@@ -24,7 +41,7 @@
 orca plugin validate .
 orca plugin test .
 orca plugin check .
-orca plugin dev load . --approve <fingerprint>
+orca plugin dev load . --approve <fingerprint>   # dev-режим из папки
 ```
 
-Плагин создан из шаблона `worker-panel`: `src/worker.ts` (trusted worker), `src/panel.tsx` (components panel), `src/protocol.ts` (контракт), `src/stats.ts` и `src/sessions.ts` (чистая логика + парсер, покрыты тестами).
+Состав: `src/worker.ts` (trusted worker), `src/panel.tsx` (components panel), `src/protocol.ts` (контракт), `src/stats.ts` + `src/sessions.ts` + `src/events-log.ts` (логика, покрыта тестами), `pi-extension/` (pi-пакет).

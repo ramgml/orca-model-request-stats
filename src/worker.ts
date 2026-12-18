@@ -1,18 +1,22 @@
 // Model Request Stats worker.
 //
-// Orca has no http.response hook (unlike OpenCode), so exact HTTP status
-// per request is not observable from a plugin. Pi persists every assistant
-// message with provider/model/usage/stopReason in its session JSONL files,
-// which this trusted worker reads (read-only) and aggregates. Error counts
-// here mean "assistant message ended in error", not HTTP 4xx/5xx.
+// Two data sources, merged with the exact one taking precedence for its
+// time range:
+// - pi-extension log (~/.pi/agent/model-request-stats/events.jsonl):
+//   exact provider attempts with real HTTP status (from the pi extension's
+//   after_provider_response + message_end hooks).
+// - pi session files (~/.pi/agent/sessions): historical backfill for
+//   attempts before the extension was installed. Session messages that
+//   fall inside the extension log's time range for the same
+//   provider/model are treated as already counted (inferred), so history
+//   is not double-counted.
 //
-// The panel asks for a snapshot; the worker scans pi sessions, aggregates
-// the 5h/week/month windows, caches the snapshot in plugin storage, and
-// posts updates to open panels. agent.listSessions is consulted only as a
-// fallback activity hint when no pi sessions are found.
+// Error counts from the extension log are real HTTP/provider errors.
+// Session-derived errors mean "assistant message ended in error".
 import type { OrcaWorkerApi } from 'orca/worker'
-import { aggregate, visibleRows } from './stats.ts'
+import { aggregate, visibleRows, type AssistantMessage } from './stats.ts'
 import { scanSessions } from './sessions.ts'
+import { eventsLogPath, scanEventsLog, eventToMessage } from './events-log.ts'
 import type { StatsSnapshot } from './protocol.ts'
 
 const SNAPSHOT_KEY = 'snapshot-v1'
@@ -32,34 +36,60 @@ async function buildSnapshot(orca: OrcaWorkerApi, force: boolean): Promise<Stats
   if (inflight) return inflight
 
   inflight = (async (): Promise<StatsSnapshot> => {
+    // 1) Exact extension events.
+    let events: ReturnType<typeof scanEventsLog> = []
+    try {
+      events = scanEventsLog(eventsLogPath())
+    } catch (e) {
+      orca.log(`events log scan failed: ${e instanceof Error ? e.message : String(e)}`)
+    }
+    const exactMessages = events.map(eventToMessage)
+    const firstExactTs = events.length ? Math.min(...events.map(e => e.timestamp)) : Infinity
+
+    // 2) Session backfill: only messages before the extension era, so
+    //    live attempts are not double-counted.
     const root = piSessionsRoot()
-    let messages: ReturnType<typeof scanSessions>['messages'] = []
+    let sessionMessages: AssistantMessage[] = []
     let filesScanned = 0
     let truncated = false
     if (root) {
       try {
         const r = scanSessions(root, now)
-        messages = r.messages
         filesScanned = r.filesScanned
         truncated = r.truncated
+        sessionMessages = Number.isFinite(firstExactTs)
+          ? r.messages.filter(m => m.timestamp < firstExactTs)
+          : r.messages
       } catch (e) {
         orca.log(`session scan failed: ${e instanceof Error ? e.message : String(e)}`)
       }
     }
-    if (messages.length === 0 && orca.host.has('agent.listSessions')) {
+
+    if (exactMessages.length === 0 && sessionMessages.length === 0 && orca.host.has('agent.listSessions')) {
       try {
         const listed = await orca.host.call('agent.listSessions', { limit: 50 })
-        orca.log(`no pi sessions found; agent.listSessions returned ${listed.sessions.length} sessions (fallback hint only)`)
+        orca.log(`no pi data found; agent.listSessions returned ${listed.sessions.length} sessions (fallback hint only)`)
       } catch {
         // listSessions is optional; absence is not an error.
       }
     }
-    const windows = visibleRows(aggregate(messages, now))
+
+    const all = [...exactMessages, ...sessionMessages]
+    const windows = visibleRows(aggregate(all, now))
+    const source: StatsSnapshot['source'] =
+      exactMessages.length > 0 && sessionMessages.length > 0
+        ? 'combined'
+        : exactMessages.length > 0
+          ? 'pi-extension'
+          : sessionMessages.length > 0
+            ? 'pi-sessions'
+            : 'none'
     const snapshot: StatsSnapshot = {
       generatedAt: now,
-      source: messages.length > 0 ? 'pi-sessions' : 'none',
+      source,
       sessionsScanned: filesScanned,
-      messagesScanned: messages.length,
+      messagesScanned: sessionMessages.length,
+      eventsScanned: exactMessages.length,
       truncated,
       windows,
     }

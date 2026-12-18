@@ -109,13 +109,13 @@ export default function Panel() {
       )}
       {snap ? (
         <Text muted size="xs">
-          {snap.source === 'pi-sessions'
-            ? `pi sessions: ${snap.sessionsScanned} files · ${snap.messagesScanned} msgs${snap.truncated ? ' · truncated' : ''}`
-            : 'no pi sessions found — run pi in Orca first'}
+          {snap.source === 'none'
+            ? 'no pi data found — run pi (with the stats extension) first'
+            : `source: ${snap.source} · events: ${snap.eventsScanned} · sessions: ${snap.sessionsScanned}f/${snap.messagesScanned}m${snap.truncated ? ' · truncated' : ''}`}
         </Text>
       ) : null}
       <Text muted size="xs">
-        Counts assistant messages from pi session files (error = message ended in error, not HTTP status).
+        Extension events carry real HTTP status; session backfill errors mean message ended in error.
       </Text>
     </Stack>
   )

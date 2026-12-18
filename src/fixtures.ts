@@ -15,6 +15,7 @@ export function snapshotFixture(overrides: Partial<StatsSnapshot> = {}): StatsSn
     source: 'pi-sessions',
     sessionsScanned: 3,
     messagesScanned: 42,
+    eventsScanned: 0,
     truncated: false,
     windows: {
       '5h': [row('litellm', 'go/muse-ember-1.1', 12, 1), row('litellm', 'go/deepseek-v4.1-flash', 4, 0)],

@@ -1,0 +1,10 @@
+{
+  "name": "pi-model-request-stats",
+  "version": "0.1.0",
+  "description": "Records exact provider HTTP attempts (status + usage) for the Orca Model Request Stats panel.",
+  "private": true,
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["./model-request-stats.ts"]
+  }
+}

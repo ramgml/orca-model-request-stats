@@ -24,9 +24,10 @@ export type ModelRow = {
 
 export type StatsSnapshot = {
   generatedAt: number
-  source: 'pi-sessions' | 'none'
+  source: 'pi-extension' | 'pi-sessions' | 'combined' | 'none'
   sessionsScanned: number
   messagesScanned: number
+  eventsScanned: number
   truncated: boolean
   windows: Record<WindowKey, ModelRow[]>
 }
