@@ -8,7 +8,7 @@ test('stats.get returns an aggregated snapshot and refresh posts an update', asy
   const snap = await worker.request('stats.get')
   // The worker reads real pi sessions on this host when they exist; in a
   // clean mock environment source stays 'none'. Either way the shape holds.
-  assert.equal(['pi-sessions', 'none'].includes(snap.source), true, 'snapshot source is valid')
+  assert.equal(['pi-extension', 'pi-sessions', 'combined', 'none'].includes(snap.source), true, 'snapshot source is valid')
   assert.equal(typeof snap.generatedAt, 'number')
 
   const snap2 = await worker.request('stats.refresh')

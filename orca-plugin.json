@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "model-request-stats",
   "name": "Model Request Stats",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "A sidebar panel and the worker that answers it.",
   "engines": {
     "orca": ">=1.4.259"
@@ -15,7 +15,7 @@
       {
         "id": "orca-model-request-stats",
         "title": "Model Request Stats",
-        "icon": "blocks",
+        "icon": "bar-chart-3",
         "entry": "src/panel.tsx",
         "ui": "components"
       }
