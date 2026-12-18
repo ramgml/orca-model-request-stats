@@ -1,0 +1,10 @@
+{
+  "name": "orca-model-request-stats",
+  "version": "0.1.0",
+  "description": "Orca Model Request Stats panel + pi extension for exact provider HTTP events.",
+  "private": true,
+  "keywords": ["pi-package"],
+  "pi": {
+    "extensions": ["./pi-extension/model-request-stats.ts"]
+  }
+}
