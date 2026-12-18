@@ -1,6 +1,6 @@
 {
   "manifestVersion": 2,
-  "id": "orca-model-request-stats",
+  "id": "model-request-stats",
   "name": "Model Request Stats",
   "version": "0.1.0",
   "description": "A sidebar panel and the worker that answers it.",
