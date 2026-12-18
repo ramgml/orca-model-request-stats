@@ -25,5 +25,6 @@
     {
       "kind": "storage:own"
     }
-  ]
+  ],
+  "publisher": "ramgml"
 }
