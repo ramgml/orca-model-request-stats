@@ -1,7 +1,6 @@
 // No build step: Orca strips types and compiles JSX when the panel loads.
 import {
   atom,
-  Badge,
   Button,
   Heading,
   plugin,
@@ -9,8 +8,11 @@ import {
   Row,
   set,
   Stack,
+  Table,
   Text,
   type PanelContext,
+  type TableColumn,
+  type TableRow,
 } from 'orca'
 import type { ModelRow, StatsSnapshot, WindowKey } from './protocol.ts'
 
@@ -27,14 +29,25 @@ function fmtCost(n: number): string {
   return n > 0 ? `$${n.toFixed(4)}` : '—'
 }
 
-function groupByProvider(rows: ModelRow[]): [string, ModelRow[]][] {
-  const map = new Map<string, ModelRow[]>()
-  for (const r of rows) {
-    const list = map.get(r.provider) ?? []
-    list.push(r)
-    map.set(r.provider, list)
-  }
-  return [...map.entries()]
+const COLUMNS: TableColumn[] = [
+  { key: 'model', label: 'Model', align: 'start' },
+  { key: 'requests', label: 'Req', align: 'end', width: 'xs' },
+  { key: 'errors', label: 'Err', align: 'end', width: 'xs' },
+  { key: 'tokens', label: 'Tokens', align: 'end', width: 'sm', hideBelow: 'sm' },
+  { key: 'cost', label: 'Cost', align: 'end', width: 'sm', hideBelow: 'md' },
+]
+
+function toRows(rows: ModelRow[]): TableRow[] {
+  return rows.map((r) => ({
+    key: `${r.provider}/${r.model}`,
+    cells: {
+      model: `${r.provider} · ${r.model}`,
+      requests: r.requests,
+      errors: r.errors > 0 ? r.errors : '—',
+      tokens: fmtTokens(r.tokens),
+      cost: fmtCost(r.costUsd),
+    },
+  }))
 }
 
 async function refresh(): Promise<void> {
@@ -58,8 +71,7 @@ const WINDOWS: { key: WindowKey; label: string }[] = [
 export default function Panel() {
   const snap = read(snapshot)
   const w = read(win)
-  const rows = snap?.windows[w] ?? []
-  const providers = groupByProvider(rows)
+  const rows = toRows(snap?.windows[w] ?? [])
   return (
     <Stack gap="sm">
       <Row justify="between">
@@ -81,31 +93,14 @@ export default function Panel() {
       </Row>
       {snap === null ? (
         <Text muted>loading…</Text>
-      ) : providers.length === 0 ? (
-        <Text muted>no requests recorded yet</Text>
       ) : (
-        providers.map(([provider, list]) => (
-          <Stack key={provider} gap="xs">
-            <Text size="xs" muted>
-              {provider}
-            </Text>
-            {list.map((r) => (
-              <Row key={`${r.provider}/${r.model}`} justify="between">
-                <Text size="xs">{r.model}</Text>
-                <Row gap="xs">
-                  <Badge tone="accent">{r.requests}</Badge>
-                  {r.errors > 0 ? <Badge tone="danger">{r.errors} err</Badge> : null}
-                  <Text size="xs" muted>
-                    {fmtTokens(r.tokens)} tok
-                  </Text>
-                  <Text size="xs" muted>
-                    {fmtCost(r.costUsd)}
-                  </Text>
-                </Row>
-              </Row>
-            ))}
-          </Stack>
-        ))
+        <Table
+          label="Model requests"
+          columns={COLUMNS}
+          rows={rows}
+          selectionMode="none"
+          emptyText="no requests recorded yet"
+        />
       )}
       {snap ? (
         <Text muted size="xs">

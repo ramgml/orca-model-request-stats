@@ -2,7 +2,7 @@
   "manifestVersion": 2,
   "id": "model-request-stats",
   "name": "Model Request Stats",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "A sidebar panel and the worker that answers it.",
   "engines": {
     "orca": ">=1.4.259"
